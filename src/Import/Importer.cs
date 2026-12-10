@@ -284,6 +284,7 @@ namespace Mods.BattletechUCU.Mechs.Import
             sb.AppendLine(r.Mechs.Count + " Mechs imported: " + r.Mechs.Count(m => m.Side == Side.InnerSphere) + " Inner Sphere, " + r.Mechs.Count(m => m.Side == Side.Clan) + " Clan; " + r.Dropped.Count + " left out.");
             foreach (var p in r.Packs)
                 sb.AppendLine("  " + p.Name + ": " + r.Mechs.Count(m => m.Pack == p.Name) + " Mechs" + (p.Authors.Count > 0 ? " by " + string.Join(", ", p.Authors.Take(6)) + (p.Authors.Count > 6 ? " and others" : "") : ""));
+            sb.AppendLine(r.Mechs.Select(m => m.Prefab).Distinct(StringComparer.OrdinalIgnoreCase).Count() + " unique models (" + r.Mechs.Where(m => m.PrefabFrom == "game").Select(m => m.Prefab).Distinct(StringComparer.OrdinalIgnoreCase).Count() + " from the plain game), " + r.Mechs.Select(m => m.ChassisId).Distinct(StringComparer.OrdinalIgnoreCase).Count() + " chassis.");
             sb.AppendLine("Asset bundles used: " + (r.BundlesNeeded.Count == 0 ? "none" : string.Join(", ", r.BundlesNeeded)));
             sb.AppendLine();
             sb.AppendLine("Why Mechs were left out:");
@@ -292,7 +293,7 @@ namespace Mods.BattletechUCU.Mechs.Import
             sb.AppendLine();
             sb.AppendLine("Imported:");
             foreach (var m in r.Mechs.OrderBy(m => m.Side).ThenBy(m => m.Tonnage).ThenBy(m => m.Id))
-                sb.AppendLine("  " + (m.Side == Side.Clan ? "Clan " : "IS   ") + m.Tonnage.ToString().PadLeft(3) + "t " + m.Id + " [" + m.Pack + ", model " + m.PrefabFrom + "]" + (m.Notes.Count > 0 ? "  " + string.Join("; ", m.Notes.Distinct().Take(4)) : ""));
+                sb.AppendLine("  " + (m.Side == Side.Clan ? "Clan " : "IS   ") + m.Tonnage.ToString().PadLeft(3) + "t " + m.Id + " [" + m.Pack + ", model " + m.Prefab + " from " + m.PrefabFrom + "]" + (m.Notes.Count > 0 ? "  " + string.Join("; ", m.Notes.Distinct().Take(4)) : ""));
             if (r.Problems.Count > 0)
             {
                 sb.AppendLine();
