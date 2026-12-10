@@ -209,60 +209,60 @@ namespace Mods.BattletechUCU.Mechs.Import
             log(mod + ": wrote " + mechs.Count + " Mechs to " + dir);
         }
 
-        static readonly string[] Weights = { "Light", "Medium", "Heavy", "Assault" };
-
         /// <summary>
-        /// Store stock: one collection per weight class of the imported Mechs (whole Mechs, and parts), and one row added to
-        /// each of the plain game's store collections that points at it. Inner Sphere Mechs share the common stores about
-        /// half and half with the plain game's; Clan Mechs turn up only on the black market, and rarely.
+        /// Store stock, always in addition to the plain game's, never in its place. A planet's shop is made from the item
+        /// collections its star system names (SystemShopItems, BlackMarketShopItems), and the game takes every row of those;
+        /// a row inside a referenced collection only competes for that reference's few picks. So the imported Mechs get
+        /// their own collections, and each shop's own top collection gets rows that point at them: an Inner Sphere planet
+        /// shop sells one imported Mech and two imported Mechs' parts more than before, a black market one Clan Mech and one
+        /// Clan Mech's parts more. Their weapons are the plain game's, whose ammo every shop with ammo stocks.
         /// </summary>
         static void WriteStores(string gameDir, string dir, Side side, List<StandardMech> mechs)
         {
             string stores = Path.Combine(dir, "stores"), append = Path.Combine(dir, "stores-append");
             Directory.CreateDirectory(stores);
             Directory.CreateDirectory(append);
-            string vanillaDir = Path.Combine(gameDir, "BattleTech_Data", "StreamingAssets", "data", "itemCollections");
+            var sold = mechs.Where(Sellable).OrderBy(m => m.Id).ToList();
+            if (sold.Count == 0) return;
             string tag = side == Side.Clan ? "Clan" : "IS";
-            var appendRows = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
-            foreach (var w in Weights)
+            var rows = new List<string>();
+            foreach (var kind in new[] { "Mechs", "MechParts" })
             {
-                var sold = mechs.Where(m => string.Equals(MechConverter.WeightClass(m.Tonnage), w, StringComparison.OrdinalIgnoreCase) && Sellable(m)).OrderBy(m => m.Id).ToList();
-                if (sold.Count == 0) continue;
-                foreach (var kind in new[] { "Mechs", "MechParts" })
-                {
-                    string name = "itemCollection_bucu_" + tag + "_" + kind + "_" + w;
-                    var sb = new StringBuilder(name + ",,,\n");
-                    foreach (var m in sold) sb.Append(m.Id).Append(kind == "Mechs" ? ",Mech,1,1\n" : ",MechPart,1,1\n");
-                    File.WriteAllText(Path.Combine(stores, name + ".csv"), sb.ToString());
-
-                    string target = side == Side.Clan ? "itemCollection_systemStores_" + kind + "_BlackMarket_Assault" : "itemCollection_systemStores_" + kind + "_common_" + w;
-                    int vanillaWeight = CollectionWeight(Path.Combine(vanillaDir, target + ".csv"));
-                    if (vanillaWeight <= 0) continue;
-                    int weight = side == Side.Clan ? Math.Max(1, vanillaWeight / 16) : Math.Max(1, vanillaWeight);
-                    if (!appendRows.TryGetValue(target, out var rows)) appendRows[target] = rows = new List<string>();
-                    rows.Add(name + ",Reference,1," + weight);
-                }
+                string name = "itemCollection_bucu_" + tag + "_" + kind;
+                var sb = new StringBuilder(name + ",,,\n");
+                foreach (var m in sold) sb.Append(m.Id).Append(kind == "Mechs" ? ",Mech,1,1\n" : ",MechPart,1,1\n");
+                File.WriteAllText(Path.Combine(stores, name + ".csv"), sb.ToString());
+                int picks = side == Side.Clan ? 1 : kind == "Mechs" ? 1 : 2;
+                rows.Add(name + ",Reference," + picks + ",1");
             }
-            foreach (var kv in appendRows) File.WriteAllText(Path.Combine(append, kv.Key + ".csv"), string.Join("\n", kv.Value) + "\n");
+            string data = Path.Combine(gameDir, "BattleTech_Data", "StreamingAssets", "data");
+            foreach (var target in ShopRoots(data, side == Side.Clan ? "BlackMarketShopItems" : "SystemShopItems", side == Side.Clan ? null : "itemCollection_(minor|major)_"))
+                File.WriteAllText(Path.Combine(append, target + ".csv"), string.Join("\n", rows) + "\n");
         }
 
+        /// <summary>
+        /// The collections star systems start their shops from (the <paramref name="field"/> list of every starsystem def),
+        /// optionally only those matching <paramref name="pattern"/> (each planet's own market, not its industry shops).
+        /// </summary>
+        public static List<string> ShopRoots(string dataDir, string field, string pattern)
+        {
+            var found = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
+            string dir = Path.Combine(dataDir, "starsystem");
+            if (!Directory.Exists(dir)) return found.ToList();
+            var re = pattern == null ? null : new System.Text.RegularExpressions.Regex(pattern, System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            foreach (var f in Directory.GetFiles(dir, "*.json"))
+            {
+                var j = Json.TryParse(File.ReadAllText(f), out _);
+                foreach (var c in Json.Arr(j, field) ?? new List<object>())
+                    if (c is string s && s.Length > 0 && (re == null || re.IsMatch(s)) && File.Exists(Path.Combine(dataDir, "itemCollections", s + ".csv")))
+                        found.Add(s);
+            }
+            return found.ToList();
+        }
         static bool Sellable(StandardMech m)
         {
             var tags = Json.Tags(m.MechJson, "MechTags");
             return !tags.Contains("BLACKLISTED") && Json.Bool(Json.Obj(m.MechJson, "Description"), "Purchasable", true);
-        }
-
-        /// <summary>The sum of a collection's row weights (its 4th column), 0 when there's no such collection.</summary>
-        public static int CollectionWeight(string csv)
-        {
-            if (!File.Exists(csv)) return 0;
-            int sum = 0;
-            foreach (var line in File.ReadLines(csv).Skip(1))
-            {
-                var c = line.Split(',');
-                if (c.Length >= 4 && int.TryParse(c[3].Trim(), out int w)) sum += w;
-            }
-            return sum;
         }
 
         /// <summary>Links each asset bundle folder the Mechs need into the game's Mods folder, whole and unchanged.</summary>

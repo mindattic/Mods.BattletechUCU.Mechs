@@ -27,9 +27,7 @@ Run it again after updating a pack: it replaces what it wrote before. Co-op play
 - **Weight:** structure and engine weigh what the plain game's closest chassis does. If a variant doesn't fit, the chassis gives up some of that weight, down to 10% of its tonnage. After that, heat sinks go first, then armor evenly.
 - **Hardpoints:** fixed mounts from what every variant of the chassis carries; OmniMech slots become the mounts their stock loadouts use.
 - **Tags:** only those the plain game's lances and stores know, plus the weight class, `bucu_clan` / `bucu_innersphere` and `bucu_pack_<pack>`. A Mech its author blacklisted stays blacklisted.
-- **Stores:** one collection per side and weight class:
-  - Inner Sphere Mechs share the common stores about half and half with the plain game's Mechs.
-  - Clan Mechs turn up only on the black market, and rarely.
+- **Stores, always in addition, never instead:** each planet's own market sells one imported Inner Sphere Mech and two imported Mechs' parts on top of its usual stock; each black market one Clan Mech and one Clan Mech's parts on top of its usual stock. Their weapons are plain-game weapons, and every shop that sells a weapon sells its ammo (Shared's ShopAmmo).
 - **Left out, with the reason in the report:** squads, quads, vehicles, battle armor and LAMs (they need CustomUnits); Mechs whose model isn't installed; Mechs that already exist in the plain game.
 
 ## Layout

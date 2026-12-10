@@ -85,11 +85,19 @@ namespace Mods.BattletechUCU.Mechs.Import
             {
                 if (seen.Contains(f)) continue;
                 string type = DefTypes.FromName(System.IO.Path.GetFileName(f));
+                // Portraits a pack keeps outside its manifest (RogueTech: InstallOptions\MechPortraits\<set>\portrait).
+                if (type == null && IsImage(f) && f.IndexOf("portrait", StringComparison.OrdinalIgnoreCase) >= 0) type = DefTypes.Sprite;
                 if (type == null) continue;
                 seen.Add(f);
                 p.Files.Add(new SourceFile { Pack = name, Mod = "(no manifest)", Type = type, Path = f, Id = System.IO.Path.GetFileNameWithoutExtension(f) });
             }
             return p;
+        }
+
+        static bool IsImage(string f)
+        {
+            string e = System.IO.Path.GetExtension(f).ToLowerInvariant();
+            return e == ".dds" || e == ".png" || e == ".jpg" || e == ".tga";
         }
 
         static IEnumerable<string> Find(string root, string fileName)
