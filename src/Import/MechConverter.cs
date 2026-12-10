@@ -363,6 +363,7 @@ namespace Mods.BattletechUCU.Mechs.Import
                 var tags = MechTags(Json.Tags(src, "MechTags"), ctx.Game.MechTags, weight, side, file.Pack);
                 var mdesc = Json.Obj(src, "Description") != null ? (Dictionary<string, object>)Json.Clone(Json.Obj(src, "Description")) : new Dictionary<string, object>();
                 mdesc["Id"] = mechId;
+                Mark(mdesc, side, file.Pack);
                 if (string.IsNullOrEmpty(Json.Str(mdesc, "Icon")) || Json.Str(mdesc, "Icon") != icon) mdesc["Icon"] = icon;
                 if (Json.Num(mdesc, "Cost") <= 0) mdesc["Cost"] = Math.Round(tonnage * 60000);
                 if (!mdesc.ContainsKey("Rarity")) mdesc["Rarity"] = 3.0;
@@ -396,10 +397,32 @@ namespace Mods.BattletechUCU.Mechs.Import
                 chassisTags.Add("bucu_imported");
                 chassisTags.Add(sideTag);
                 ch["ChassisTags"] = new Dictionary<string, object> { ["items"] = chassisTags.Distinct().Cast<object>().ToList(), ["tagSetSourceFile"] = "" };
+                var chassisSide = result.Count(r => r.Side == Side.Clan) * 2 >= result.Count ? Side.Clan : Side.InnerSphere;
+                Mark((Dictionary<string, object>)ch["Description"], chassisSide, chassisFile.Pack);
                 foreach (var r in result) r.ChassisJson = ch;
             }
             return result;
         }
+
+        /// <summary>
+        /// The tell (owner, 2026-12-10): every imported Mech says it is one, so an odd Mech is never mistaken for a bug.
+        /// Its names end in " (IS)" or " (Clan)" (Mech Bay, stores, salvage, lance screen, combat), and its description
+        /// starts with which mod imported it from which pack.
+        /// </summary>
+        public static void Mark(Dictionary<string, object> desc, Side side, string pack)
+        {
+            string tell = Tell(side);
+            foreach (var k in new[] { "Name", "UIName" })
+            {
+                string v = Json.Str(desc, k);
+                if (!string.IsNullOrEmpty(v) && !v.EndsWith(tell)) desc[k] = v + tell;
+            }
+            string line = "Unofficial (" + (side == Side.Clan ? "ClanMechs" : "ISMechs") + "): imported from " + pack + ".";
+            string details = Json.Str(desc, "Details") ?? "";
+            if (!details.StartsWith("Unofficial (")) desc["Details"] = details.Length == 0 ? line : line + "\n\n" + details;
+        }
+
+        public static string Tell(Side side) => side == Side.Clan ? " (Clan)" : " (IS)";
 
         public static int EngineRating(string id)
         {

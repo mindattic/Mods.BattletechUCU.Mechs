@@ -34,3 +34,6 @@ Run it again after updating a pack: it replaces what it wrote before. Co-op play
 - `src/Import` is the import, plain .NET, also unit-tested: Json, Sources (packs and bundles), GameCatalog, ItemMap, MechConverter, Importer, Credits.
 - `src/Runtime` is compiled into ISMechs and ClanMechs (`build/Mechs.targets`). It logs what was imported and puts the credits in NEWS.
 - `tools/MechImport` is the command-line tool. `tests/` holds the unit tests (`dotnet test tests`).
+
+## The tell
+Every imported Mech says it is one: its name ends in " (IS)" or " (Clan)" wherever the game shows a Mech name (Mech Bay, stores, salvage, lance screen, combat), and its description starts with "Unofficial (ISMechs/ClanMechs): imported from <pack>." An odd Mech is a pack's Mech, never a mystery.

@@ -138,6 +138,21 @@ namespace Mods.BattletechUCU.Mechs.Tests
             Assert.That(tags, Does.Not.Contain("unit_release"));
         }
 
+        [Test]
+        public void EveryImportedMechSaysItIsOne()
+        {
+            var d = new Dictionary<string, object> { ["Name"] = "Timber Wolf", ["UIName"] = "Timber Wolf TW-A", ["Details"] = "Mad Cat." };
+            MechConverter.Mark(d, Side.Clan, "RogueTech");
+            MechConverter.Mark(d, Side.Clan, "RogueTech");
+            Assert.That(d["Name"], Is.EqualTo("Timber Wolf (Clan)"));
+            Assert.That(d["UIName"], Is.EqualTo("Timber Wolf TW-A (Clan)"));
+            Assert.That(d["Details"], Is.EqualTo("Unofficial (ClanMechs): imported from RogueTech.\n\nMad Cat."));
+            var i = new Dictionary<string, object> { ["UIName"] = "Griffin GRF-2N" };
+            MechConverter.Mark(i, Side.InnerSphere, "JK_Variants");
+            Assert.That(i["UIName"], Is.EqualTo("Griffin GRF-2N (IS)"));
+            Assert.That(i["Details"], Is.EqualTo("Unofficial (ISMechs): imported from JK_Variants."));
+        }
+
         [TestCase(20, "LIGHT")]
         [TestCase(35, "LIGHT")]
         [TestCase(40, "MEDIUM")]
