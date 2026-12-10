@@ -140,8 +140,26 @@ namespace Mods.BattletechUCU.Mechs.Import
                 Write(o.GameDir, ISMod, res.Mechs.Where(m => m.Side == Side.InnerSphere).ToList(), res, game, log);
                 Write(o.GameDir, ClanMod, res.Mechs.Where(m => m.Side == Side.Clan).ToList(), res, game, log);
                 if (o.InstallBundles) InstallBundles(o.GameDir, bundles.Where(b => res.BundlesNeeded.Contains(b.Name)).ToList(), log);
+                ForgetModTekDatabase(o.GameDir, log);
             }
             return res;
+        }
+
+        /// <summary>
+        /// ModTek dates every def a mod adds 0001-01-01, so a re-imported Mech with an id it has seen keeps its old row in
+        /// the game's Mech database (names, tags, cost) forever. Removing ModTek's database and its index makes the next
+        /// start rebuild both from the game's own database plus every mod, so the database matches what was just written.
+        /// </summary>
+        static void ForgetModTekDatabase(string gameDir, Action<string> log)
+        {
+            string db = Path.Combine(gameDir, "Mods", ".modtek", "Database");
+            foreach (var name in new[] { "database_cache.json", "MetadataDatabase.db" })
+            {
+                string p = Path.Combine(db, name);
+                try { if (File.Exists(p)) File.Delete(p); }
+                catch (Exception e) { log("could not remove " + p + " (is the game running?): " + e.Message); return; }
+            }
+            log("ModTek's Mech database will be rebuilt at the next start.");
         }
 
         static long Size(string path) { try { return new FileInfo(path).Length; } catch { return 0; } }
