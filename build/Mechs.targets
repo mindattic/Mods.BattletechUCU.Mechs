@@ -1,0 +1,17 @@
+<Project>
+  <!--
+    Mods.BattletechUCU.Mechs: the shared code of ISMechs and ClanMechs, compiled into each (like Shared's build\Mod.targets,
+    which the mod imports too). A mod's csproj imports Shared's Mod.targets, then this file:
+      <MechsRepo Condition="'$(MechsRepo)' == ''">$(MSBuildProjectDirectory)\..\Mods.BattletechUCU.Mechs</MechsRepo>
+      <Import Project="$(MechsRepo)\build\Mechs.targets" />
+    In the game: src\Runtime (credits and NEWS) and the JSON reader. The import itself (src\Import) runs outside the game,
+    in tools\MechImport.
+  -->
+  <PropertyGroup>
+    <MechsDir>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..'))</MechsDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(MechsDir)\src\Runtime\**\*.cs" Link="Mechs\Runtime\%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="$(MechsDir)\src\Import\Json.cs;$(MechsDir)\src\Import\Credits.cs" Link="Mechs\Import\%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

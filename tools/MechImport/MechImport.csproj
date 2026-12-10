@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- MechImport: converts the downloaded Mech packs into the ISMechs and ClanMechs mods on this PC (src\Import). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <ImplicitUsings>disable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\..\src\Import\**\*.cs" Link="Import\%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

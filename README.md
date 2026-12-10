@@ -1,0 +1,38 @@
+# Mods.BattletechUCU.Mechs
+
+The shared code of **ISMechs** and **ClanMechs** for BATTLETECH UCU, and **MechImport**, the tool that fills them.
+
+MechImport reads the Mech packs you downloaded (RogueTech, BTA 3062, BEX, Hyades Rim, JK_Variants, ...). It converts every two-legged Mech to one standard that runs on the plain game, sorts them into Inner Sphere and Clan, and writes them into the two mods in your game. They then turn up as random enemies, in salvage and in stores, like the game's own Mechs.
+
+Nothing from the packs is in this repo, in the mod zips or anywhere online. The import happens on your PC, from your downloads.
+
+## Use
+1. Download the packs, one folder each, into `D:\Games\BattletechMechSources` (any folder works with `--sources`).
+   - RogueTech, JK_Variants and the Community Asset Bundle (the Mech models) are on GitHub (BattletechModders).
+   - BTA, BEX and Hyades Rim come from their own sites and Nexus.
+2. Install ISMechs and/or ClanMechs (their `build.ps1`).
+3. Run `dotnet run --project tools\MechImport` (options: `--sources DIR --game DIR --packs A,B --no-bundles --dry-run`).
+4. Read the report: `import-report.txt` beside the downloads, and `imported\report.txt` in each mod.
+
+Run it again after updating a pack: it replaces what it wrote before. Co-op players must run the same import from the same downloads, so every game has the same Mechs.
+
+## The standard (src/Import/MechConverter.cs, ItemMap.cs)
+- **Models:** a Mech is kept only when its model is in the plain game or in a Community Asset Bundle folder you downloaded. The CAB license allows its folders only whole and unchanged, so they are linked into the game's Mods folder as they are; nothing is taken out of them.
+- **Items:**
+  - Every weapon becomes the closest plain-game weapon of its family and size (ER PPC to ER PPC, Streak SRM6 to SRM6, UAC/20 to AC/20).
+  - Engines, gyros, cockpits, armor and structure types and quirks are part of the plain game's chassis, so they are left out.
+  - Support gear with no counterpart (AMS, TAG, NARC, artillery, melee weapons) is left out and listed in the report.
+  - Ammo is rebuilt from the weapons.
+- **Speed:** from the engine rating (rating / tonnage = walk), else from the pack's movement def.
+- **Weight:** structure and engine weigh what the plain game's closest chassis does. If a variant doesn't fit, the chassis gives up some of that weight, down to 10% of its tonnage. After that, heat sinks go first, then armor evenly.
+- **Hardpoints:** fixed mounts from what every variant of the chassis carries; OmniMech slots become the mounts their stock loadouts use.
+- **Tags:** only those the plain game's lances and stores know, plus the weight class, `bucu_clan` / `bucu_innersphere` and `bucu_pack_<pack>`. A Mech its author blacklisted stays blacklisted.
+- **Stores:** one collection per side and weight class:
+  - Inner Sphere Mechs share the common stores about half and half with the plain game's Mechs.
+  - Clan Mechs turn up only on the black market, and rarely.
+- **Left out, with the reason in the report:** squads, quads, vehicles, battle armor and LAMs (they need CustomUnits); Mechs whose model isn't installed; Mechs that already exist in the plain game.
+
+## Layout
+- `src/Import` is the import, plain .NET, also unit-tested: Json, Sources (packs and bundles), GameCatalog, ItemMap, MechConverter, Importer, Credits.
+- `src/Runtime` is compiled into ISMechs and ClanMechs (`build/Mechs.targets`). It logs what was imported and puts the credits in NEWS.
+- `tools/MechImport` is the command-line tool. `tests/` holds the unit tests (`dotnet test tests`).
