@@ -63,7 +63,7 @@ namespace Mods.BattletechUCU.Mechs.Import
             var bundles = BundleFolder.Scan(o.SourcesDir, res.Problems).Where(b => IsBundleRepo(Path.Combine(o.SourcesDir, b.Repo))).ToList();
             log("bundles: " + bundles.Count + " folders, " + bundles.Sum(b => b.Prefabs.Count) + " models");
 
-            var packDirs = (o.Packs != null && o.Packs.Count > 0 ? o.Packs.Select(p => Path.Combine(o.SourcesDir, p)) : Directory.GetDirectories(o.SourcesDir).Where(d => !IsBundleRepo(d)).OrderBy(d => Path.GetFileName(d).Equals("RogueTech", StringComparison.OrdinalIgnoreCase) ? 1 : 0).ThenBy(d => d, StringComparer.OrdinalIgnoreCase))
+            var packDirs = (o.Packs != null && o.Packs.Count > 0 ? o.Packs.Select(p => Path.Combine(o.SourcesDir, p)) : Directory.GetDirectories(o.SourcesDir).Where(d => !IsBundleRepo(d) && !Path.GetFileName(d).Equals(IntroYears.Folder[0], StringComparison.OrdinalIgnoreCase)).OrderBy(d => Path.GetFileName(d).Equals("RogueTech", StringComparison.OrdinalIgnoreCase) ? 1 : 0).ThenBy(d => d, StringComparer.OrdinalIgnoreCase))
                 .Where(Directory.Exists).ToList();
             foreach (var d in packDirs)
             {
