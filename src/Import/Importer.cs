@@ -223,10 +223,28 @@ namespace Mods.BattletechUCU.Mechs.Import
             return n.Contains("dummy") || n.Contains("template") || n.Contains("_test") || n.Contains("placeholder") || n.Contains("debug");
         }
 
+        /// <summary>
+        /// A mod's folder in the game: Mods\<mod>.<UCU release> (owner, 2026-12-11: named like its zip), or an older install's
+        /// Mods\<mod>; with more than one, the newest. None installed yet: Mods\<mod>.
+        /// </summary>
+        public static string InstalledModDir(string gameDir, string mod)
+        {
+            string mods = Path.Combine(gameDir, "Mods");
+            if (Directory.Exists(mods))
+            {
+                var found = Directory.GetDirectories(mods, mod + "*")
+                    .Where(d => { string n = Path.GetFileName(d); return n == mod || (n.Length > mod.Length + 1 && n[mod.Length] == '.' && char.IsDigit(n[mod.Length + 1])); })
+                    .Where(d => File.Exists(Path.Combine(d, "mod.json")))
+                    .OrderByDescending(Directory.GetLastWriteTimeUtc).FirstOrDefault();
+                if (found != null) return found;
+            }
+            return Path.Combine(mods, mod);
+        }
+
         /// <summary>Writes one mod's imported\ folder (replacing what an earlier import wrote there).</summary>
         static void Write(string gameDir, string mod, List<StandardMech> mechs, ImportResult res, GameCatalog game, Action<string> log)
         {
-            string dir = Path.Combine(gameDir, "Mods", mod, "imported");
+            string dir = Path.Combine(InstalledModDir(gameDir, mod), "imported");
             if (Directory.Exists(dir)) Directory.Delete(dir, true);
             foreach (var sub in new[] { "chassis", "mech", "movement", "hardpoints", "sprites" }) Directory.CreateDirectory(Path.Combine(dir, sub));
             var chassisDone = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
