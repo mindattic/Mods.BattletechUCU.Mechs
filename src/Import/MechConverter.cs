@@ -15,6 +15,7 @@ namespace Mods.BattletechUCU.Mechs.Import
         public Side Side;
         public double Tonnage;
         public string Prefab, PrefabFrom;          // "game" or the bundle folder's name
+        public int? Year;                          // first built (MegaMek), or null
         public string HardpointsId, HardpointsFrom; // "game", "bundle:<name>", or a pack file path to copy
         public int WalkMp;
         public string MovementId;
@@ -38,6 +39,8 @@ namespace Mods.BattletechUCU.Mechs.Import
         public Func<string, string> PackSprite = id => null;
         /// <summary>Every loaded copy of a hardpoint def (JSON) by id and where it was found ("game", "bundle:&lt;name&gt;", or a pack file path), or null.</summary>
         public Func<string, string, List<object>> HardpointDef = (id, from) => new List<object>();
+        /// <summary>When each Mech was first built (MegaMek's data); empty when it isn't downloaded.</summary>
+        public IntroYears Years = new IntroYears();
     }
 
     /// <summary>
@@ -399,7 +402,8 @@ namespace Mods.BattletechUCU.Mechs.Import
                 var tags = MechTags(Json.Tags(src, "MechTags"), ctx.Game.MechTags, weight, side, file.Pack);
                 var mdesc = Json.Obj(src, "Description") != null ? (Dictionary<string, object>)Json.Clone(Json.Obj(src, "Description")) : new Dictionary<string, object>();
                 mdesc["Id"] = mechId;
-                Mark(mdesc, side, file.Pack, prefabFrom);
+                int? year = YearOf(ctx.Years, mechId, Json.Str(desc, "Name"), Json.Str(ch, "VariantName"), Json.Str(mdesc, "UIName"));
+                Mark(mdesc, side, file.Pack, prefabFrom, year);
                 if (string.IsNullOrEmpty(Json.Str(mdesc, "Icon")) || Json.Str(mdesc, "Icon") != icon) mdesc["Icon"] = icon;
                 if (Json.Num(mdesc, "Cost") <= 0) mdesc["Cost"] = Math.Round(tonnage * 60000);
                 if (!mdesc.ContainsKey("Rarity")) mdesc["Rarity"] = 3.0;
@@ -420,7 +424,7 @@ namespace Mods.BattletechUCU.Mechs.Import
                 {
                     Id = mechId, ChassisId = chassisId, Name = Json.Str(mdesc, "UIName") ?? Json.Str(mdesc, "Name") ?? mechId,
                     Pack = file.Pack, Mod = file.Mod, Author = file.Author, Side = side, Tonnage = tonnage,
-                    Prefab = prefab, PrefabFrom = prefabFrom, HardpointsId = hpId, HardpointsFrom = hpFrom,
+                    Prefab = prefab, PrefabFrom = prefabFrom, Year = year, HardpointsId = hpId, HardpointsFrom = hpFrom,
                     WalkMp = walk, MovementId = "movedef_bucu_walk" + walk, IconId = icon, IconFile = iconFile,
                     MechJson = mech,
                 };
@@ -434,7 +438,7 @@ namespace Mods.BattletechUCU.Mechs.Import
                 chassisTags.Add(sideTag);
                 ch["ChassisTags"] = new Dictionary<string, object> { ["items"] = chassisTags.Distinct().Cast<object>().ToList(), ["tagSetSourceFile"] = "" };
                 var chassisSide = result.Count(r => r.Side == Side.Clan) * 2 >= result.Count ? Side.Clan : Side.InnerSphere;
-                Mark((Dictionary<string, object>)ch["Description"], chassisSide, chassisFile.Pack, prefabFrom);
+                Mark((Dictionary<string, object>)ch["Description"], chassisSide, chassisFile.Pack, prefabFrom, result.Where(r => r.Year.HasValue).Select(r => r.Year).Min());
                 foreach (var r in result) r.ChassisJson = ch;
             }
             return result;
@@ -444,9 +448,10 @@ namespace Mods.BattletechUCU.Mechs.Import
         /// The tell (owner, 2026-12-10): every imported Mech says it is one, so an odd Mech is never mistaken for a bug.
         /// Its names end in " (IS)" or " (Clan)" (Mech Bay, stores, salvage, lance screen, combat), and its description
         /// starts with the era or collection its model comes from (owner, 2026-12-10: "(Civil War)", "(Golden Century)") and
-        /// the pack it was imported from: "Unofficial (BattleMechs, Civil War): imported from RogueTech."
+        /// the pack it was imported from, and the year it was first built when known (owner, 2026-12-10: "(3051)"):
+        /// "Unofficial (BattleMechs, Civil War, 3051): imported from RogueTech."
         /// </summary>
-        public static void Mark(Dictionary<string, object> desc, Side side, string pack, string modelFrom)
+        public static void Mark(Dictionary<string, object> desc, Side side, string pack, string modelFrom, int? year = null)
         {
             string tell = Tell(side);
             foreach (var k in new[] { "Name", "UIName" })
@@ -454,12 +459,28 @@ namespace Mods.BattletechUCU.Mechs.Import
                 string v = Json.Str(desc, k);
                 if (!string.IsNullOrEmpty(v) && !v.EndsWith(tell)) desc[k] = v + tell;
             }
-            string line = "Unofficial (BattleMechs, " + Era(modelFrom) + "): imported from " + pack + ".";
+            string line = "Unofficial (BattleMechs, " + Era(modelFrom) + (year.HasValue ? ", " + year.Value : "") + "): imported from " + pack + ".";
             string details = Json.Str(desc, "Details") ?? "";
             if (!details.StartsWith("Unofficial (")) desc["Details"] = details.Length == 0 ? line : line + "\n\n" + details;
         }
 
         public static string Tell(Side side) => side == Side.Clan ? " (Clan)" : " (IS)";
+
+        /// <summary>
+        /// The year a Mech was first built: its chassis' names (the chassis def's Name, and the one in its id) and its variant
+        /// codes (from its id, the chassis' VariantName, and its UIName after the chassis name).
+        /// </summary>
+        public static int? YearOf(IntroYears years, string mechId, string chassisName, string variantName, string uiName)
+        {
+            if (years == null || years.Count == 0) return null;
+            var names = new List<string> { chassisName };
+            var variants = new List<string> { variantName };
+            var m = System.Text.RegularExpressions.Regex.Match(mechId ?? "", "^mechdef_(.+?)_([A-Z0-9].*)$");
+            if (m.Success) { names.Add(m.Groups[1].Value.Replace('_', ' ')); variants.Add(m.Groups[2].Value); }
+            if (!string.IsNullOrEmpty(uiName) && !string.IsNullOrEmpty(chassisName) && uiName.StartsWith(chassisName + " ", StringComparison.OrdinalIgnoreCase))
+                variants.Add(uiName.Substring(chassisName.Length + 1).Trim());
+            return years.Year(names, variants);
+        }
 
         /// <summary>
         /// Where a Mech's model comes from, as players say it: "game" is the base game; a Community Asset Bundle folder is

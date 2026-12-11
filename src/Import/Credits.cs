@@ -23,6 +23,8 @@ namespace Mods.BattletechUCU.Mechs.Import
             }
             var bundles = (Json.Arr(credits, "Bundles") ?? new List<object>()).OfType<string>().ToList();
             if (bundles.Count > 0) sb.Append("\nModels: the Community Asset Bundle (").Append(string.Join(", ", bundles)).Append("), used unchanged.");
+            int dated = (int)Json.Num(credits, "WithYear");
+            if (dated > 0) sb.Append("\nYears first built: MegaMek Data by the MegaMek Team (CC BY-NC-SA 4.0), for ").Append(dated).Append(" of them.");
             sb.Append("\nAll credit to their authors. Imported on this PC only; nothing of theirs is shared.");
             return sb.ToString();
         }

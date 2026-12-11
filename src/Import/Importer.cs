@@ -94,9 +94,11 @@ namespace Mods.BattletechUCU.Mechs.Import
                 cache[path] = v;
                 return v;
             }
+            var years = IntroYears.Load(Path.Combine(new[] { o.SourcesDir }.Concat(IntroYears.Folder).ToArray()));
+            log(years.Count == 0 ? "no MegaMek data (" + string.Join("\\", IntroYears.Folder) + "): Mechs get no year" : "MegaMek data: " + years.Count + " variants with their first year");
             var ctx = new ConvertContext
             {
-                Game = game, Bundles = bundles, Read = Read,
+                Game = game, Bundles = bundles, Read = Read, Years = years,
                 PackFile = (id, type) => byType.TryGetValue(type, out var d) && d.TryGetValue(id, out var f) ? f : null,
                 GameSprite = id => File.Exists(Path.Combine(sprites, "MechPortraits", id + ".dds")) || File.Exists(Path.Combine(sprites, "MechPortraits", id + ".png")),
                 PackSprite = id => byType.TryGetValue(DefTypes.Sprite, out var d) && d.TryGetValue(id, out var f) ? f.Path : null,
@@ -237,6 +239,7 @@ namespace Mods.BattletechUCU.Mechs.Import
                 ["Mechs"] = (double)mechs.Count,
                 ["Packs"] = credits,
                 ["Bundles"] = bundlesUsed,
+                ["WithYear"] = (double)mechs.Count(m => m.Year.HasValue),
                 ["List"] = mechs.OrderBy(m => m.Tonnage).ThenBy(m => m.Name).Select(m => (object)(m.Name + " (" + m.Tonnage + "t, " + m.Pack + ")")).ToList(),
             }));
             File.WriteAllText(Path.Combine(dir, "report.txt"), res.Report);
@@ -319,6 +322,7 @@ namespace Mods.BattletechUCU.Mechs.Import
             foreach (var p in r.Packs)
                 sb.AppendLine("  " + p.Name + ": " + r.Mechs.Count(m => m.Pack == p.Name) + " Mechs" + (p.Authors.Count > 0 ? " by " + string.Join(", ", p.Authors.Take(6)) + (p.Authors.Count > 6 ? " and others" : "") : ""));
             sb.AppendLine(r.Mechs.Select(m => m.Prefab).Distinct(StringComparer.OrdinalIgnoreCase).Count() + " unique models (" + r.Mechs.Where(m => m.PrefabFrom == "game").Select(m => m.Prefab).Distinct(StringComparer.OrdinalIgnoreCase).Count() + " from the plain game), " + r.Mechs.Select(m => m.ChassisId).Distinct(StringComparer.OrdinalIgnoreCase).Count() + " chassis.");
+            sb.AppendLine(r.Mechs.Count(m => m.Year.HasValue) + " with the year they were first built (MegaMek data).");
             sb.AppendLine("Asset bundles used: " + (r.BundlesNeeded.Count == 0 ? "none" : string.Join(", ", r.BundlesNeeded)));
             sb.AppendLine();
             sb.AppendLine("Why Mechs were left out:");
@@ -327,7 +331,7 @@ namespace Mods.BattletechUCU.Mechs.Import
             sb.AppendLine();
             sb.AppendLine("Imported:");
             foreach (var m in r.Mechs.OrderBy(m => m.Side).ThenBy(m => m.Tonnage).ThenBy(m => m.Id))
-                sb.AppendLine("  " + (m.Side == Side.Clan ? "Clan " : "IS   ") + m.Tonnage.ToString().PadLeft(3) + "t " + m.Id + " [" + m.Pack + ", model " + m.Prefab + " from " + m.PrefabFrom + "]" + (m.Notes.Count > 0 ? "  " + string.Join("; ", m.Notes.Distinct().Take(4)) : ""));
+                sb.AppendLine("  " + (m.Side == Side.Clan ? "Clan " : "IS   ") + m.Tonnage.ToString().PadLeft(3) + "t " + m.Id + " [" + m.Pack + ", model " + m.Prefab + " from " + m.PrefabFrom + (m.Year.HasValue ? ", " + m.Year.Value : "") + "]" + (m.Notes.Count > 0 ? "  " + string.Join("; ", m.Notes.Distinct().Take(4)) : ""));
             if (r.Problems.Count > 0)
             {
                 sb.AppendLine();
