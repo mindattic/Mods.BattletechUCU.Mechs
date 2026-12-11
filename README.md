@@ -1,8 +1,8 @@
 # Mods.BattletechUCU.Mechs
 
-The shared code of **ISMechs** and **ClanMechs** for BATTLETECH UCU, and **MechImport**, the tool that fills them.
+The code of **BattleMechs** for BATTLETECH UCU, and **MechImport**, the tool that fills it.
 
-MechImport reads the Mech packs you downloaded (RogueTech, BTA 3062, BEX, Hyades Rim, JK_Variants, ...). It converts every two-legged Mech to one standard that runs on the plain game, sorts them into Inner Sphere and Clan, and writes them into the two mods in your game. They then turn up as random enemies, in salvage and in stores, like the game's own Mechs.
+MechImport reads the Mech packs you downloaded (RogueTech, BTA 3062, BEX, Hyades Rim, JK_Variants, ...). It converts every two-legged Mech to one standard that runs on the plain game, marks each Inner Sphere or Clan, and writes them into the BattleMechs mod in your game. They then turn up as random enemies, in salvage and in stores, like the game's own Mechs.
 
 Nothing from the packs is in this repo, in the mod zips or anywhere online. The import happens on your PC, from your downloads.
 
@@ -10,9 +10,10 @@ Nothing from the packs is in this repo, in the mod zips or anywhere online. The 
 1. Download the packs, one folder each, into `D:\Games\BattletechMechSources` (any folder works with `--sources`).
    - RogueTech, JK_Variants and the Community Asset Bundle (the Mech models) are on GitHub (BattletechModders).
    - BTA, BEX and Hyades Rim come from their own sites and Nexus.
-2. Install ISMechs and/or ClanMechs (their `build.ps1`).
+   - For the year each Mech was first built: MegaMek's open unit data, as `MegaMek-data` (`git clone --depth 1 --filter=blob:none --sparse https://github.com/MegaMek/mm-data.git MegaMek-data`, then `git sparse-checkout set data/mekfiles/meks` inside it). Optional: without it Mechs get no year.
+2. Install BattleMechs (its `build.ps1`). The import removes the old ISMechs and ClanMechs folders.
 3. Run `dotnet run --project tools\MechImport` (options: `--sources DIR --game DIR --packs A,B --no-bundles --dry-run`).
-4. Read the report: `import-report.txt` beside the downloads, and `imported\report.txt` in each mod.
+4. Read the report: `import-report.txt` beside the downloads, and `imported\report.txt` in BattleMechs.
 
 Run it again after updating a pack: it replaces what it wrote before. Co-op players must run the same import from the same downloads, so every game has the same Mechs.
 
@@ -32,8 +33,8 @@ Run it again after updating a pack: it replaces what it wrote before. Co-op play
 
 ## Layout
 - `src/Import` is the import, plain .NET, also unit-tested: Json, Sources (packs and bundles), GameCatalog, ItemMap, MechConverter, Importer, Credits.
-- `src/Runtime` is compiled into ISMechs and ClanMechs (`build/Mechs.targets`). It logs what was imported and puts the credits in NEWS.
+- `src/Runtime` is compiled into BattleMechs (`build/Mechs.targets`). It logs what was imported and puts the credits in NEWS.
 - `tools/MechImport` is the command-line tool. `tests/` holds the unit tests (`dotnet test tests`).
 
 ## The tell
-Every imported Mech says it is one: its name ends in " (IS)" or " (Clan)" wherever the game shows a Mech name (Mech Bay, stores, salvage, lance screen, combat), and its description starts with "Unofficial (ISMechs/ClanMechs): imported from <pack>." An odd Mech is a pack's Mech, never a mystery.
+Every imported Mech says it is one: its name ends in " (IS)" or " (Clan)" wherever the game shows a Mech name (Mech Bay, stores, salvage, lance screen, combat), and its description starts with the era or collection of its model, the year it was first built (MegaMek data; a variant MegaMek doesn't list gets its chassis' first year) and its pack: "Unofficial (BattleMechs, Clan Invasion, 3050): imported from RogueTech." Eras: Base Game, 3025, Star League, Civil War, Clan Invasion, Dark Age, Golden Century, Modern Clan, Custom Designs, Inner Sphere Collection, Clan Collection. An odd Mech is a pack's Mech, never a mystery.
