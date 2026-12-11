@@ -13,6 +13,7 @@ namespace Mods.BattletechUCU.Mechs.Import
         public string Repo = "";    // "owner/name" on GitHub
         public string Commit = "";  // 40 hex digits
         public string Kind = "";    // "pack" or "models"
+        public long Bytes;          // its files' size, without .git: for progress and the free-space check
     }
 
     /// <summary>
@@ -46,7 +47,9 @@ namespace Mods.BattletechUCU.Mechs.Import
                 string url = File.ReadLines(Path.Combine(git, "config")).Select(l => l.Trim()).Where(l => l.StartsWith("url", StringComparison.Ordinal)).Select(l => l.Substring(l.IndexOf('=') + 1).Trim()).FirstOrDefault();
                 Match m = url == null ? Match.Empty : GitHubUrl.Match(url);
                 if (!m.Success) return null;
-                return new SourcePin { Name = Path.GetFileName(dir.TrimEnd('\\', '/')), Repo = m.Groups[1].Value + "/" + m.Groups[2].Value, Commit = commit, Kind = kind };
+                long bytes = new DirectoryInfo(dir).GetDirectories().Where(d => d.Name != ".git").SelectMany(d => d.GetFiles("*", SearchOption.AllDirectories))
+                    .Concat(new DirectoryInfo(dir).GetFiles()).Sum(f => f.Length);
+                return new SourcePin { Name = Path.GetFileName(dir.TrimEnd('\\', '/')), Repo = m.Groups[1].Value + "/" + m.Groups[2].Value, Commit = commit, Kind = kind, Bytes = bytes };
             }
             catch (IOException) { return null; }
             catch (UnauthorizedAccessException) { return null; }
@@ -55,7 +58,7 @@ namespace Mods.BattletechUCU.Mechs.Import
         public static string ToJson(IEnumerable<SourcePin> pins) => Json.Write(new Dictionary<string, object>
         {
             ["Comment"] = "The exact GitHub commits BattleMechs' Mechs were imported from. The in-game setup downloads these, so every player gets the same Mechs.",
-            ["Sources"] = pins.Select(p => (object)new Dictionary<string, object> { ["Name"] = p.Name, ["Repo"] = p.Repo, ["Commit"] = p.Commit, ["Kind"] = p.Kind }).ToList(),
+            ["Sources"] = pins.Select(p => (object)new Dictionary<string, object> { ["Name"] = p.Name, ["Repo"] = p.Repo, ["Commit"] = p.Commit, ["Kind"] = p.Kind, ["Bytes"] = (double)p.Bytes }).ToList(),
         });
 
         public static List<SourcePin> FromJson(string text)
@@ -64,7 +67,7 @@ namespace Mods.BattletechUCU.Mechs.Import
             var j = Json.TryParse(text, out _);
             foreach (var s in Json.Arr(j, "Sources") ?? new List<object>())
             {
-                var p = new SourcePin { Name = Json.Str(s, "Name") ?? "", Repo = Json.Str(s, "Repo") ?? "", Commit = Json.Str(s, "Commit") ?? "", Kind = Json.Str(s, "Kind") ?? "" };
+                var p = new SourcePin { Name = Json.Str(s, "Name") ?? "", Repo = Json.Str(s, "Repo") ?? "", Commit = Json.Str(s, "Commit") ?? "", Kind = Json.Str(s, "Kind") ?? "", Bytes = (long)Json.Num(s, "Bytes") };
                 if (p.Name.Length > 0 && p.Repo.Contains("/") && Sha.IsMatch(p.Commit) && p.Name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0) list.Add(p);
             }
             return list;

@@ -4,8 +4,8 @@
     which the mod imports too). A mod's csproj imports Shared's Mod.targets, then this file:
       <MechsRepo Condition="'$(MechsRepo)' == ''">$(MSBuildProjectDirectory)\..\Mods.BattletechUCU.Mechs</MechsRepo>
       <Import Project="$(MechsRepo)\build\Mechs.targets" />
-    In the game: src\Runtime (credits and NEWS) and the JSON reader. The import itself (src\Import) runs outside the game,
-    in tools\MechImport.
+    In the game: src\Runtime (credits, NEWS and the setup screen) and src\Import (the import, which the in-game setup runs;
+    tools\MechImport runs the same code outside the game).
   -->
   <PropertyGroup>
     <MechsDir>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..'))</MechsDir>
@@ -13,5 +13,7 @@
   <ItemGroup>
     <Compile Include="$(MechsDir)\src\Runtime\**\*.cs" Link="Mechs\Runtime\%(RecursiveDir)%(Filename)%(Extension)" />
     <Compile Include="$(MechsDir)\src\Import\*.cs" Link="Mechs\Import\%(Filename)%(Extension)" />
+    <Reference Include="System.IO.Compression"><HintPath>$(ManagedDir)\System.IO.Compression.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="System.IO.Compression.FileSystem"><HintPath>$(ManagedDir)\System.IO.Compression.FileSystem.dll</HintPath><Private>false</Private></Reference>
   </ItemGroup>
 </Project>
