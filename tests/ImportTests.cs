@@ -138,6 +138,36 @@ namespace Mods.BattletechUCU.Mechs.Tests
             Assert.That(tags, Does.Not.Contain("unit_release"));
         }
 
+        static Dictionary<string, List<HashSet<string>>> Wasp() => ModelMounts.Read(Json.Parse(@"{""HardpointData"":[
+            {""location"":""leftleg"",""weapons"":[[""chrprfweap_wasp_leftleg_laser_eh1"",""chrprfweap_wasp_leftleg_missile2_mh1""]]},
+            {""location"":""lefttorso"",""weapons"":[[""chrprfweap_wasp_lefttorso_mg_bh1"",""chrprfweap_wasp_lefttorso_missile10_mh1""],[""chrprfweap_wasp_lefttorso_laser_eh2""]]},
+            {""location"":""leftarm"",""weapons"":[]}]}"));
+
+        [Test]
+        public void AModelsMountsAreReadPerLocation()
+        {
+            var m = Wasp();
+            Assert.That(m["LeftTorso"].Count, Is.EqualTo(2));
+            Assert.That(m["LeftTorso"][0], Is.EquivalentTo(new[] { "Ballistic", "Missile", "AntiPersonnel" }));
+            Assert.That(m.ContainsKey("LeftArm") ? m["LeftArm"].Count : 0, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void AWeaponTheModelCantShowMovesOrIsLeftOut()
+        {
+            var fit = ModelMounts.Fit(new List<KeyValuePair<string, string>>
+            {
+                new KeyValuePair<string, string>("LeftArm", "AntiPersonnel"), // no models in the arm: the torso's laser mount
+                new KeyValuePair<string, string>("LeftTorso", "Energy"),      // no energy mount left in the torso: the leg
+                new KeyValuePair<string, string>("LeftTorso", "Missile"),     // the torso's other mount
+                new KeyValuePair<string, string>("LeftTorso", "Energy"),      // nowhere left
+            }, Wasp());
+            Assert.That(fit[0].Location, Is.EqualTo("LeftTorso"));
+            Assert.That(fit[1].Location, Is.EqualTo("LeftLeg"));
+            Assert.That(fit[2].Location, Is.EqualTo("LeftTorso"));
+            Assert.That(fit[3].Location, Is.Null);
+        }
+
         [Test]
         public void EveryImportedMechSaysItIsOne()
         {

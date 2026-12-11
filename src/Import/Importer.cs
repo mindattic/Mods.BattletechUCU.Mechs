@@ -98,6 +98,15 @@ namespace Mods.BattletechUCU.Mechs.Import
                 PackFile = (id, type) => byType.TryGetValue(type, out var d) && d.TryGetValue(id, out var f) ? f : null,
                 GameSprite = id => File.Exists(Path.Combine(sprites, "MechPortraits", id + ".dds")) || File.Exists(Path.Combine(sprites, "MechPortraits", id + ".png")),
                 PackSprite = id => byType.TryGetValue(DefTypes.Sprite, out var d) && d.TryGetValue(id, out var f) ? f.Path : null,
+                HardpointDef = (id, from) =>
+                {
+                    // Every copy the game may load: its own, every bundle folder's (all of them can be linked into Mods), and
+                    // a pack's own file when that is where it was found.
+                    var paths = new List<string> { Path.Combine(o.GameDir, "BattleTech_Data", "StreamingAssets", "data", "hardpoints", id + ".json") };
+                    paths.AddRange(bundles.Select(b => Path.Combine(b.Dir, "hardpoints", id + ".json")));
+                    if (from != "game" && !from.StartsWith("bundle:")) paths.Add(from);
+                    return paths.Where(File.Exists).Distinct(StringComparer.OrdinalIgnoreCase).Select(Read).ToList();
+                },
             };
 
             var done = new HashSet<string>(game.Mechs, StringComparer.OrdinalIgnoreCase);

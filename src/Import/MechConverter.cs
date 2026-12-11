@@ -36,6 +36,8 @@ namespace Mods.BattletechUCU.Mechs.Import
         public Func<string, bool> GameSprite = id => false;
         /// <summary>A pack sprite file for an icon id, or null.</summary>
         public Func<string, string> PackSprite = id => null;
+        /// <summary>Every loaded copy of a hardpoint def (JSON) by id and where it was found ("game", "bundle:&lt;name&gt;", or a pack file path), or null.</summary>
+        public Func<string, string, List<object>> HardpointDef = (id, from) => new List<object>();
     }
 
     /// <summary>
@@ -104,6 +106,13 @@ namespace Mods.BattletechUCU.Mechs.Import
                 return result;
             }
 
+            var model = ModelMounts.ReadAll(ctx.HardpointDef(hpId, hpFrom));
+            if (model == null)
+            {
+                foreach (var m in mechs) dropped.Add(m.Key.Id + ": its model's hardpoint def " + hpId + " has no weapon mounts");
+                return result;
+            }
+
             double tonnage = Json.Num(chassis, "Tonnage");
             if (tonnage < 10 || tonnage > 200)
             {
@@ -115,7 +124,6 @@ namespace Mods.BattletechUCU.Mechs.Import
             // ---- loadouts first: the chassis' hardpoints must take every variant's weapons ----
             var fixedItems = Json.Arr(chassis, "FixedEquipment") ?? new List<object>();
             var loadouts = new List<KeyValuePair<KeyValuePair<SourceFile, Dictionary<string, object>>, List<Item>>>();
-            var mountsNeeded = new Dictionary<string, Dictionary<string, int>>();
             int walkFromEngine = 0;
             foreach (var e in fixedItems)
             {
@@ -168,14 +176,50 @@ namespace Mods.BattletechUCU.Mechs.Import
                         items.Add(new Item { Id = box, Type = "AmmunitionBox", Location = loc });
                     }
                 }
-                foreach (var w in items.Where(i => i.Type == "Weapon"))
-                {
-                    if (!mountsNeeded.TryGetValue(w.Location, out var d)) mountsNeeded[w.Location] = d = new Dictionary<string, int>();
-                    string mount = ItemMap.MountOf(w.Id);
-                    var perMech = items.Where(i => i.Type == "Weapon" && i.Location == w.Location && ItemMap.MountOf(i.Id) == mount).Count();
-                    d[mount] = Math.Max(d.TryGetValue(mount, out int c) ? c : 0, perMech);
-                }
                 loadouts.Add(new KeyValuePair<KeyValuePair<SourceFile, Dictionary<string, object>>, List<Item>>(m, items));
+            }
+
+            // ---- weapons to the model's mounts (see ModelMounts): first each variant freely, so each mount takes the type
+            //      most variants want there; then every variant against those fixed mounts, moving or leaving out what can't show ----
+            var votes = new Dictionary<string, Dictionary<string, int>>();
+            foreach (var l in loadouts)
+            {
+                var ws = l.Value.Where(i => i.Type == "Weapon").ToList();
+                var fit = ModelMounts.Fit(ws.Select(w => new KeyValuePair<string, string>(w.Location, ItemMap.MountOf(w.Id))).ToList(), model);
+                for (int k = 0; k < ws.Count; k++)
+                {
+                    if (fit[k].Location == null) continue;
+                    string key = fit[k].Location + "#" + fit[k].Group;
+                    if (!votes.TryGetValue(key, out var v)) votes[key] = v = new Dictionary<string, int>();
+                    string mt = ItemMap.MountOf(ws[k].Id);
+                    v[mt] = (v.TryGetValue(mt, out int c) ? c : 0) + 1;
+                }
+            }
+            var mountTypes = new Dictionary<string, List<HashSet<string>>>(StringComparer.OrdinalIgnoreCase);
+            foreach (var kv in model)
+            {
+                var list = new List<HashSet<string>>();
+                for (int g = 0; g < kv.Value.Count; g++)
+                {
+                    string type = votes.TryGetValue(kv.Key + "#" + g, out var v) && v.Count > 0
+                        ? v.OrderByDescending(x => x.Value).ThenBy(x => Array.IndexOf(ModelMounts.Types, x.Key)).First().Key
+                        : ModelMounts.Types.First(x => kv.Value[g].Contains(x));
+                    list.Add(new HashSet<string> { type });
+                }
+                mountTypes[kv.Key] = list;
+            }
+            foreach (var l in loadouts)
+            {
+                var ws = l.Value.Where(i => i.Type == "Weapon").ToList();
+                var fit = ModelMounts.Fit(ws.Select(w => new KeyValuePair<string, string>(w.Location, ItemMap.MountOf(w.Id))).ToList(), mountTypes);
+                for (int k = 0; k < ws.Count; k++)
+                {
+                    if (fit[k].Location == null) { l.Value.Remove(ws[k]); notes.Add("left out " + ws[k].Id + " (the model has no free mount for it)"); }
+                    else if (fit[k].Location != ws[k].Location) { notes.Add(ws[k].Id + " moved from " + ws[k].Location + " to " + fit[k].Location + " (where the model can show it)"); ws[k].Location = fit[k].Location; }
+                }
+                // Ammo for a weapon that was left out goes too.
+                var boxesKept = new HashSet<string>(l.Value.Where(i => i.Ammo != null).Select(i => ItemMap.AmmoBox(i.Ammo)).Where(b => b != null));
+                l.Value.RemoveAll(i => i.Type == "AmmunitionBox" && !boxesKept.Contains(i.Id));
             }
 
             // ---- speed ----
@@ -253,20 +297,12 @@ namespace Mods.BattletechUCU.Mechs.Import
                 maxArmor[name] = armor;
                 maxRear[name] = rear;
 
-                // Hardpoints: the pack's fixed mounts, plus what every variant's mapped weapons need here.
-                var mounts = new Dictionary<string, int>();
-                foreach (var hp in Json.Arr(src, "Hardpoints") ?? new List<object>())
-                {
-                    string wm = Json.Str(hp, "WeaponMount");
-                    if (string.IsNullOrEmpty(wm) || Json.Bool(hp, "Omni") || wm == "Omni" || wm == "NotSet") continue;
-                    if (wm == "AntiPersonnel" || wm == "Energy" || wm == "Ballistic" || wm == "Missile") mounts[wm] = (mounts.TryGetValue(wm, out int c) ? c : 0) + 1;
-                }
-                if (mountsNeeded.TryGetValue(name, out var need))
-                    foreach (var kv in need) mounts[kv.Key] = Math.Max(mounts.TryGetValue(kv.Key, out int c) ? c : 0, kv.Value);
+                // Hardpoints: exactly the model's mounts here, one per group of weapon models, so no refit can ask the
+                // game for a weapon model this Mech doesn't have.
                 var hps = new List<object>();
-                foreach (var mt in new[] { "Ballistic", "Energy", "Missile", "AntiPersonnel" })
-                    for (int k = 0; k < (mounts.TryGetValue(mt, out int c) ? c : 0); k++)
-                        hps.Add(new Dictionary<string, object> { ["WeaponMount"] = mt, ["Omni"] = false });
+                if (mountTypes.TryGetValue(name, out var groupTypes))
+                    foreach (var g in groupTypes)
+                        hps.Add(new Dictionary<string, object> { ["WeaponMount"] = g.First(), ["Omni"] = false });
 
                 int slots = ctx.Game.Slots.TryGetValue(name, out int s) ? s : 8;
                 foreach (var l in loadouts)
