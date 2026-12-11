@@ -89,11 +89,36 @@ namespace Mods.BattletechUCU.Mechs.Tests
             MechConverter.Mark(d, Side.Clan, "RogueTech", "CAB-Clan-GoldenCentury");
             Assert.That(d["Name"], Is.EqualTo("Timber Wolf (Clan)"));
             Assert.That(d["UIName"], Is.EqualTo("Timber Wolf TW-A (Clan)"));
-            Assert.That(d["Details"], Is.EqualTo("Unofficial (BattleMechs, Golden Century): imported from RogueTech.\n\nMad Cat."));
+            Assert.That(d["Details"], Is.EqualTo("Unofficial (BattleMechs, Late Succession Wars, ~2950): imported from RogueTech.\n\nMad Cat."));
             var i = new Dictionary<string, object> { ["UIName"] = "Griffin GRF-2N" };
             MechConverter.Mark(i, Side.InnerSphere, "JK_Variants", "game");
             Assert.That(i["UIName"], Is.EqualTo("Griffin GRF-2N (IS)"));
-            Assert.That(i["Details"], Is.EqualTo("Unofficial (BattleMechs, Base Game): imported from JK_Variants."));
+            Assert.That(i["Details"], Is.EqualTo("Unofficial (BattleMechs, Late Succession Wars, ~3025): imported from JK_Variants."));
+        }
+
+        [TestCase(2572, "Star League")]
+        [TestCase(3055, "Clan Invasion")]
+        [TestCase(3139, "Dark Age")]
+        [TestCase(3070, "Jihad")]
+        [TestCase(2780, "Star League")]
+        [TestCase(2781, "Early Succession Wars")]
+        [TestCase(3049, "Late Succession Wars")]
+        [TestCase(3062, "Civil War")]
+        [TestCase(3151, "ilClan")]
+        [TestCase(2400, "Age of War")]
+        public void AYearIsInItsBattleTechEra(int year, string era)
+        {
+            Assert.That(MechConverter.TimelineEra(year), Is.EqualTo(era));
+        }
+
+        [TestCase(2572, "CAB-IS-DarkAge", "Star League, 2572")]
+        [TestCase(null, "CAB-IS-StarLeague", "Star League, ~2750")]
+        [TestCase(null, "CAB-IS-DarkAge", "Dark Age, ~3135")]
+        [TestCase(null, "CAB-IS Mech", "Jihad, ~3070")]
+        [TestCase(null, "CAB-IS-Customs", "Jihad, ~3070")]
+        public void AnUnknownYearIsAMarkedGuessFromTheModelsEra(int? year, string folder, string stamp)
+        {
+            Assert.That(MechConverter.EraStamp(year, folder), Is.EqualTo(stamp));
         }
 
         [TestCase("CAB-IS-CivilWar", "Civil War")]

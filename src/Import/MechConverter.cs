@@ -447,9 +447,9 @@ namespace Mods.BattletechUCU.Mechs.Import
         /// <summary>
         /// The tell (owner, 2026-12-10): every imported Mech says it is one, so an odd Mech is never mistaken for a bug.
         /// Its names end in " (IS)" or " (Clan)" (Mech Bay, stores, salvage, lance screen, combat), and its description
-        /// starts with the era or collection its model comes from (owner, 2026-12-10: "(Civil War)", "(Golden Century)") and
-        /// the pack it was imported from, and the year it was first built when known (owner, 2026-12-10: "(3051)"):
-        /// "Unofficial (BattleMechs, Civil War, 3051): imported from RogueTech."
+        /// starts with its era stamp (owner, 2026-12-11: BattleTech's era and the year it was first built, "(Star League,
+        /// 2572)", or a best guess, "(Jihad, ~3070)") and the pack it was imported from:
+        /// "Unofficial (BattleMechs, Clan Invasion, 3051): imported from RogueTech."
         /// </summary>
         public static void Mark(Dictionary<string, object> desc, Side side, string pack, string modelFrom, int? year = null)
         {
@@ -459,9 +459,52 @@ namespace Mods.BattletechUCU.Mechs.Import
                 string v = Json.Str(desc, k);
                 if (!string.IsNullOrEmpty(v) && !v.EndsWith(tell)) desc[k] = v + tell;
             }
-            string line = "Unofficial (BattleMechs, " + Era(modelFrom) + (year.HasValue ? ", " + year.Value : "") + "): imported from " + pack + ".";
+            string line = "Unofficial (BattleMechs, " + EraStamp(year, modelFrom) + "): imported from " + pack + ".";
             string details = Json.Str(desc, "Details") ?? "";
             if (!details.StartsWith("Unofficial (")) desc["Details"] = details.Length == 0 ? line : line + "\n\n" + details;
+        }
+
+        /// <summary>BattleTech's timeline eras (Sarna, the official era names): the first year of each.</summary>
+        static readonly (int From, string Name)[] TimelineEras =
+        {
+            (2005, "Age of War"), (2571, "Star League"), (2781, "Early Succession Wars"), (2901, "Late Succession Wars"),
+            (3050, "Clan Invasion"), (3062, "Civil War"), (3068, "Jihad"), (3081, "Early Republic"), (3101, "Late Republic"),
+            (3131, "Dark Age"), (3151, "ilClan"),
+        };
+
+        /// <summary>The BattleTech era a year falls in: 2572 -> "Star League", 3055 -> "Clan Invasion", 3139 -> "Dark Age".</summary>
+        public static string TimelineEra(int year)
+        {
+            string name = TimelineEras[0].Name;
+            foreach (var e in TimelineEras) if (year >= e.From) name = e.Name;
+            return name;
+        }
+
+        /// <summary>
+        /// A best guess at when a Mech with no known year was first built, from the era of the model collection it uses
+        /// (a Star League model: ~2750); a collection with no era of its own: ~3070 (owner, 2026-12-11).
+        /// </summary>
+        public static int GuessYear(string modelFrom)
+        {
+            switch (Era(modelFrom))
+            {
+                case "Base Game": case "3025": return 3025;
+                case "Star League": return 2750;
+                case "Golden Century": return 2950;
+                case "Clan Invasion": return 3050;
+                case "Modern Clan": return 3060;
+                case "Civil War": return 3062;
+                case "Dark Age": return 3135;
+                default: return 3070;
+            }
+        }
+
+        /// <summary>"Star League, 2572" for a known year; "Jihad, ~3070" for a guess (<see cref="GuessYear"/>).</summary>
+        public static string EraStamp(int? year, string modelFrom)
+        {
+            if (year.HasValue) return TimelineEra(year.Value) + ", " + year.Value;
+            int guess = GuessYear(modelFrom);
+            return TimelineEra(guess) + ", ~" + guess;
         }
 
         public static string Tell(Side side) => side == Side.Clan ? " (Clan)" : " (IS)";
