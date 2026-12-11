@@ -1,6 +1,6 @@
 <Project>
   <!--
-    Mods.BattletechUCU.Mechs: the shared code of ISMechs and ClanMechs, compiled into each (like Shared's build\Mod.targets,
+    Mods.BattletechUCU.Mechs: the Mechs code of BattleMechs, compiled into it (like Shared's build\Mod.targets,
     which the mod imports too). A mod's csproj imports Shared's Mod.targets, then this file:
       <MechsRepo Condition="'$(MechsRepo)' == ''">$(MSBuildProjectDirectory)\..\Mods.BattletechUCU.Mechs</MechsRepo>
       <Import Project="$(MechsRepo)\build\Mechs.targets" />

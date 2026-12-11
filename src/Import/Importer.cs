@@ -34,12 +34,14 @@ namespace Mods.BattletechUCU.Mechs.Import
 
     /// <summary>
     /// The import: every Mech in every downloaded pack, converted to the standard (<see cref="MechConverter"/>), sorted into
-    /// Inner Sphere and Clan, and written to the ISMechs and ClanMechs mods' imported\ folders in the game. Everything it writes
+    /// Inner Sphere and Clan, and written to the BattleMechs mod's imported\ folder in the game. Everything it writes
     /// stays on this PC: nothing of the packs' is ever committed or published.
     /// </summary>
     public static class Importer
     {
-        public const string ISMod = "Mods.BattletechUCU.ISMechs", ClanMod = "Mods.BattletechUCU.ClanMechs";
+        public const string Mod = "Mods.BattletechUCU.BattleMechs";
+        /// <summary>The two mods BattleMechs replaced (owner, 2026-12-10: one mod for every imported Mech): the import removes them.</summary>
+        public static readonly string[] OldMods = { "Mods.BattletechUCU.ISMechs", "Mods.BattletechUCU.ClanMechs" };
 
         public static bool IsBundleRepo(string dir)
         {
@@ -146,8 +148,12 @@ namespace Mods.BattletechUCU.Mechs.Import
             res.Report = Report(res);
             if (!o.DryRun)
             {
-                Write(o.GameDir, ISMod, res.Mechs.Where(m => m.Side == Side.InnerSphere).ToList(), res, game, log);
-                Write(o.GameDir, ClanMod, res.Mechs.Where(m => m.Side == Side.Clan).ToList(), res, game, log);
+                Write(o.GameDir, Mod, res.Mechs, res, game, log);
+                foreach (string old in OldMods)
+                {
+                    string dir = Path.Combine(o.GameDir, "Mods", old);
+                    if (Directory.Exists(dir)) { Directory.Delete(dir, true); log("removed " + old + " (BattleMechs replaces it)"); }
+                }
                 if (o.InstallBundles) InstallBundles(o.GameDir, bundles.Where(b => res.BundlesNeeded.Contains(b.Name)).ToList(), log);
                 ForgetModTekDatabase(o.GameDir, log);
             }
@@ -215,7 +221,8 @@ namespace Mods.BattletechUCU.Mechs.Import
                 if (File.Exists(m.HardpointsFrom) && hpDone.Add(m.HardpointsId)) File.Copy(m.HardpointsFrom, Path.Combine(dir, "hardpoints", m.HardpointsId + ".json"), true);
                 if (m.IconFile != null && File.Exists(m.IconFile) && iconDone.Add(m.IconId)) File.Copy(m.IconFile, Path.Combine(dir, "sprites", Path.GetFileName(m.IconFile)), true);
             }
-            WriteStores(gameDir, dir, mod == ClanMod ? Side.Clan : Side.InnerSphere, mechs);
+            WriteStores(gameDir, dir, Side.InnerSphere, mechs.Where(m => m.Side == Side.InnerSphere).ToList());
+            WriteStores(gameDir, dir, Side.Clan, mechs.Where(m => m.Side == Side.Clan).ToList());
             var credits = res.Packs.Where(p => mechs.Any(m => m.Pack == p.Name)).Select(p => (object)new Dictionary<string, object>
             {
                 ["Pack"] = p.Name,
@@ -264,7 +271,7 @@ namespace Mods.BattletechUCU.Mechs.Import
             }
             string data = Path.Combine(gameDir, "BattleTech_Data", "StreamingAssets", "data");
             foreach (var target in ShopRoots(data, side == Side.Clan ? "BlackMarketShopItems" : "SystemShopItems", side == Side.Clan ? null : "itemCollection_(minor|major)_"))
-                File.WriteAllText(Path.Combine(append, target + ".csv"), string.Join("\n", rows) + "\n");
+                File.AppendAllText(Path.Combine(append, target + ".csv"), string.Join("\n", rows) + "\n"); // both sides may add to one shop
         }
 
         /// <summary>

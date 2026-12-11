@@ -7,13 +7,13 @@ using Mods.BattletechUCU.Shared;
 namespace Mods.BattletechUCU.Mechs
 {
     /// <summary>
-    /// The in-game half of ISMechs and ClanMechs (compiled into each). The Mechs themselves are plain ModTek data the import
+    /// The in-game half of BattleMechs (compiled into it). The Mechs themselves are plain ModTek data the import
     /// wrote into the mod's imported\ folder, listed in its mod.json; this says what was imported and who made it: the log,
     /// and a NEWS page crediting every pack and its authors.
     /// </summary>
     public static class ImportedMechs
     {
-        /// <summary>Called from the mod's Init. <paramref name="shortName"/> is "ISMechs" or "ClanMechs".</summary>
+        /// <summary>Called from the mod's Init. <paramref name="shortName"/> is "BattleMechs".</summary>
         public static void Announce(string modDirectory, string shortName, string sideName)
         {
             try

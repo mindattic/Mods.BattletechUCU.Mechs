@@ -399,7 +399,7 @@ namespace Mods.BattletechUCU.Mechs.Import
                 var tags = MechTags(Json.Tags(src, "MechTags"), ctx.Game.MechTags, weight, side, file.Pack);
                 var mdesc = Json.Obj(src, "Description") != null ? (Dictionary<string, object>)Json.Clone(Json.Obj(src, "Description")) : new Dictionary<string, object>();
                 mdesc["Id"] = mechId;
-                Mark(mdesc, side, file.Pack);
+                Mark(mdesc, side, file.Pack, prefabFrom);
                 if (string.IsNullOrEmpty(Json.Str(mdesc, "Icon")) || Json.Str(mdesc, "Icon") != icon) mdesc["Icon"] = icon;
                 if (Json.Num(mdesc, "Cost") <= 0) mdesc["Cost"] = Math.Round(tonnage * 60000);
                 if (!mdesc.ContainsKey("Rarity")) mdesc["Rarity"] = 3.0;
@@ -434,7 +434,7 @@ namespace Mods.BattletechUCU.Mechs.Import
                 chassisTags.Add(sideTag);
                 ch["ChassisTags"] = new Dictionary<string, object> { ["items"] = chassisTags.Distinct().Cast<object>().ToList(), ["tagSetSourceFile"] = "" };
                 var chassisSide = result.Count(r => r.Side == Side.Clan) * 2 >= result.Count ? Side.Clan : Side.InnerSphere;
-                Mark((Dictionary<string, object>)ch["Description"], chassisSide, chassisFile.Pack);
+                Mark((Dictionary<string, object>)ch["Description"], chassisSide, chassisFile.Pack, prefabFrom);
                 foreach (var r in result) r.ChassisJson = ch;
             }
             return result;
@@ -443,9 +443,10 @@ namespace Mods.BattletechUCU.Mechs.Import
         /// <summary>
         /// The tell (owner, 2026-12-10): every imported Mech says it is one, so an odd Mech is never mistaken for a bug.
         /// Its names end in " (IS)" or " (Clan)" (Mech Bay, stores, salvage, lance screen, combat), and its description
-        /// starts with which mod imported it from which pack.
+        /// starts with the era or collection its model comes from (owner, 2026-12-10: "(Civil War)", "(Golden Century)") and
+        /// the pack it was imported from: "Unofficial (BattleMechs, Civil War): imported from RogueTech."
         /// </summary>
-        public static void Mark(Dictionary<string, object> desc, Side side, string pack)
+        public static void Mark(Dictionary<string, object> desc, Side side, string pack, string modelFrom)
         {
             string tell = Tell(side);
             foreach (var k in new[] { "Name", "UIName" })
@@ -453,12 +454,34 @@ namespace Mods.BattletechUCU.Mechs.Import
                 string v = Json.Str(desc, k);
                 if (!string.IsNullOrEmpty(v) && !v.EndsWith(tell)) desc[k] = v + tell;
             }
-            string line = "Unofficial (" + (side == Side.Clan ? "ClanMechs" : "ISMechs") + "): imported from " + pack + ".";
+            string line = "Unofficial (BattleMechs, " + Era(modelFrom) + "): imported from " + pack + ".";
             string details = Json.Str(desc, "Details") ?? "";
             if (!details.StartsWith("Unofficial (")) desc["Details"] = details.Length == 0 ? line : line + "\n\n" + details;
         }
 
         public static string Tell(Side side) => side == Side.Clan ? " (Clan)" : " (IS)";
+
+        /// <summary>
+        /// Where a Mech's model comes from, as players say it: "game" is the base game; a Community Asset Bundle folder is
+        /// named by its era or collection ("CAB-IS-CivilWar" -> "Civil War", "CAB-Clan-GoldenCentury" -> "Golden Century",
+        /// "CAB-3025" -> "3025"). An unknown folder is spelled out from its name.
+        /// </summary>
+        public static string Era(string modelFrom)
+        {
+            if (string.IsNullOrEmpty(modelFrom) || modelFrom == "game") return "Base Game";
+            switch (modelFrom)
+            {
+                case "CAB-IS Mech": return "Inner Sphere Collection";
+                case "CAB-Clan Mech": return "Clan Collection";
+                case "CAB-Clan-Modern": return "Modern Clan";
+                case "CAB-IS-Customs": return "Custom Designs";
+            }
+            string n = modelFrom;
+            foreach (string p in new[] { "CAB-IS-", "CAB-Clan-", "CAB-", "Community-Asset-Bundle-" })
+                if (n.StartsWith(p, StringComparison.OrdinalIgnoreCase)) { n = n.Substring(p.Length); break; }
+            n = System.Text.RegularExpressions.Regex.Replace(n.Replace('-', ' ').Replace('_', ' '), "(?<=[a-z])(?=[A-Z])", " ").Trim();
+            return n.Length == 0 ? modelFrom : n;
+        }
 
         public static int EngineRating(string id)
         {

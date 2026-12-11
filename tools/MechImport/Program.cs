@@ -4,7 +4,7 @@ using System.IO;
 using System.Linq;
 using Mods.BattletechUCU.Mechs.Import;
 
-// MechImport: puts every Mech from the downloaded packs into the ISMechs and ClanMechs mods on this PC.
+// MechImport: puts every Mech from the downloaded packs into the BattleMechs mod on this PC.
 //   MechImport [--sources DIR] [--game DIR] [--packs A,B,...] [--no-bundles] [--dry-run]
 // Defaults: sources D:\Games\BattletechMechSources, game D:\Games\Steam\steamapps\common\BATTLETECH-UCU.
 static class Program
