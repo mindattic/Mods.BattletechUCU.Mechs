@@ -132,7 +132,10 @@ namespace Mods.BattletechUCU.Mechs.Import
             if (Has("laser"))
             {
                 string sz = Has("small", "micro", "_sml", "_sm_") ? "Small" : Has("large", "_lrg", "heavy_large") ? "Large" : "Medium";
-                string kind = Has("pulse") ? "Pulse" : Has("_er", "er_", "laserer", "erlaser", "er ", "extended") ? "ER" : "";
+                // "laser_" and "laser " end in "er": look for ER with the word laser taken out.
+                string bare = key.Replace("laserer", "_er").Replace("erlaser", "er_").Replace("laser", "#");
+                bool er = new[] { "_er", "er_", "er ", "extended" }.Any(w => bare.Contains(w));
+                string kind = Has("pulse") ? "Pulse" : er ? "ER" : "";
                 string vanillaKind = kind == "Pulse" ? sz + "LaserPulse" : kind == "ER" ? sz + "LaserER" : sz + "Laser";
                 return ItemChoice.Of("Weapon_Laser_" + vanillaKind + "_0-STOCK", "Weapon");
             }
