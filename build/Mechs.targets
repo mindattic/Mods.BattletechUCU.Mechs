@@ -12,6 +12,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="$(MechsDir)\src\Runtime\**\*.cs" Link="Mechs\Runtime\%(RecursiveDir)%(Filename)%(Extension)" />
-    <Compile Include="$(MechsDir)\src\Import\Json.cs;$(MechsDir)\src\Import\Credits.cs" Link="Mechs\Import\%(Filename)%(Extension)" />
+    <Compile Include="$(MechsDir)\src\Import\*.cs" Link="Mechs\Import\%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

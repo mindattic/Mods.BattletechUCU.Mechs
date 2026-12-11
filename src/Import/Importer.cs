@@ -19,6 +19,10 @@ namespace Mods.BattletechUCU.Mechs.Import
         public bool InstallBundles = true;
         /// <summary>Only write the report, change nothing in the game.</summary>
         public bool DryRun;
+        /// <summary>The year table to use when MegaMek's data isn't downloaded (BattleMechs' data\years.txt), or null.</summary>
+        public string YearsTable;
+        /// <summary>A BattleMechs checkout to write the import's pins and year table into (data\sources.json, data\years.txt), or null.</summary>
+        public string PinDir;
     }
 
     /// <summary>What an import did.</summary>
@@ -29,6 +33,8 @@ namespace Mods.BattletechUCU.Mechs.Import
         public readonly List<string> Problems = new List<string>();
         public readonly List<string> BundlesNeeded = new List<string>();
         public readonly List<PackIndex> Packs = new List<PackIndex>();
+        /// <summary>The exact GitHub commits of the packs and model folders the imported Mechs came from.</summary>
+        public readonly List<SourcePin> Pins = new List<SourcePin>();
         public string Report;
     }
 
@@ -95,6 +101,7 @@ namespace Mods.BattletechUCU.Mechs.Import
                 return v;
             }
             var years = IntroYears.Load(Path.Combine(new[] { o.SourcesDir }.Concat(IntroYears.Folder).ToArray()));
+            if (years.Count == 0) years = IntroYears.LoadTable(o.YearsTable);
             log(years.Count == 0 ? "no MegaMek data (" + string.Join("\\", IntroYears.Folder) + "): Mechs get no year" : "MegaMek data: " + years.Count + " variants with their first year");
             var ctx = new ConvertContext
             {
@@ -147,6 +154,17 @@ namespace Mods.BattletechUCU.Mechs.Import
 
             res.BundlesNeeded.AddRange(res.Mechs.Select(m => m.PrefabFrom).Concat(res.Mechs.Where(m => m.HardpointsFrom.StartsWith("bundle:")).Select(m => m.HardpointsFrom.Substring(7)))
                 .Where(b => b != "game").Distinct().OrderBy(b => b));
+            res.Pins.AddRange(res.Packs.Where(p => res.Mechs.Any(m => m.Pack == p.Name)).Select(p => SourcePins.Read(Path.Combine(o.SourcesDir, p.Name), "pack")).Where(x => x != null));
+            res.Pins.AddRange(bundles.Where(b => res.BundlesNeeded.Contains(b.Name)).Select(b => b.Repo).Distinct(StringComparer.OrdinalIgnoreCase)
+                .Select(r => SourcePins.Read(Path.Combine(o.SourcesDir, r), "models")).Where(x => x != null));
+            if (!string.IsNullOrEmpty(o.PinDir))
+            {
+                string pinData = Path.Combine(o.PinDir, "data");
+                Directory.CreateDirectory(pinData);
+                File.WriteAllText(Path.Combine(pinData, "sources.json"), SourcePins.ToJson(res.Pins));
+                if (years.Count > 0) years.Save(Path.Combine(pinData, "years.txt"));
+                log("pinned " + res.Pins.Count + " sources" + (years.Count > 0 ? " and " + years.Count + " years" : "") + " in " + pinData);
+            }
             res.Report = Report(res);
             if (!o.DryRun)
             {
@@ -240,6 +258,7 @@ namespace Mods.BattletechUCU.Mechs.Import
                 ["Packs"] = credits,
                 ["Bundles"] = bundlesUsed,
                 ["WithYear"] = (double)mechs.Count(m => m.Year.HasValue),
+                ["Sources"] = res.Pins.Select(p => (object)(p.Repo + "@" + p.Commit)).ToList(),
                 ["List"] = mechs.OrderBy(m => m.Tonnage).ThenBy(m => m.Name).Select(m => (object)(m.Name + " (" + m.Tonnage + "t, " + m.Pack + ")")).ToList(),
             }));
             File.WriteAllText(Path.Combine(dir, "report.txt"), res.Report);

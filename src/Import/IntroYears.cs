@@ -40,6 +40,39 @@ namespace Mods.BattletechUCU.Mechs.Import
             return y;
         }
 
+        /// <summary>
+        /// The index as a small table (data\years.txt in BattleMechs, so players need no MegaMek download): "v key year",
+        /// "c chassis year", "m model years". The years are MegaMek Data's (CC BY-NC-SA 4.0), credited in the header.
+        /// </summary>
+        public void Save(string path)
+        {
+            var lines = new List<string>
+            {
+                "# The year each Mech variant was first built, from MegaMek Data (C) The MegaMek Team, CC BY-NC-SA 4.0",
+                "# (https://github.com/MegaMek/mm-data, https://creativecommons.org/licenses/by-nc-sa/4.0/). Written by MechImport --pin.",
+            };
+            lines.AddRange(_variant.OrderBy(k => k.Key, StringComparer.Ordinal).Select(k => "v\t" + k.Key + "\t" + k.Value));
+            lines.AddRange(_chassis.OrderBy(k => k.Key, StringComparer.Ordinal).Select(k => "c\t" + k.Key + "\t" + k.Value));
+            lines.AddRange(_model.OrderBy(k => k.Key, StringComparer.Ordinal).Select(k => "m\t" + k.Key + "\t" + string.Join(",", k.Value.OrderBy(y => y))));
+            File.WriteAllLines(path, lines);
+        }
+
+        /// <summary>A table <see cref="Save"/> wrote; an empty index when the file isn't there.</summary>
+        public static IntroYears LoadTable(string path)
+        {
+            var y = new IntroYears();
+            if (string.IsNullOrEmpty(path) || !File.Exists(path)) return y;
+            foreach (string line in File.ReadLines(path))
+            {
+                string[] f = line.Split('\t');
+                if (f.Length != 3 || line.StartsWith("#", StringComparison.Ordinal)) continue;
+                if (f[0] == "v" && int.TryParse(f[2], out int v)) y._variant[f[1]] = v;
+                else if (f[0] == "c" && int.TryParse(f[2], out int c)) y._chassis[f[1]] = c;
+                else if (f[0] == "m") y._model[f[1]] = new HashSet<int>(f[2].Split(',').Select(s => int.TryParse(s, out int n) ? n : 0).Where(n => n > 0));
+            }
+            return y;
+        }
+
         /// <summary>Adds one MegaMek unit file's header lines.</summary>
         public void Add(IEnumerable<string> lines)
         {

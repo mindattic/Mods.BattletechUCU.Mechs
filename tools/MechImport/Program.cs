@@ -5,7 +5,7 @@ using System.Linq;
 using Mods.BattletechUCU.Mechs.Import;
 
 // MechImport: puts every Mech from the downloaded packs into the BattleMechs mod on this PC.
-//   MechImport [--sources DIR] [--game DIR] [--packs A,B,...] [--no-bundles] [--dry-run]
+//   MechImport [--sources DIR] [--game DIR] [--packs A,B,...] [--no-bundles] [--dry-run] [--pin BATTLEMECHS_REPO]
 // Defaults: sources D:\Games\BattletechMechSources, game D:\Games\Steam\steamapps\common\BATTLETECH-UCU.
 static class Program
 {
@@ -27,8 +27,9 @@ static class Program
                 case "--packs": o.Packs = Next().Split(',').Select(s => s.Trim()).Where(s => s.Length > 0).ToList(); break;
                 case "--no-bundles": o.InstallBundles = false; break;
                 case "--dry-run": o.DryRun = true; break;
+                case "--pin": o.PinDir = Next(); break;
                 case "-h": case "--help": case "/?":
-                    Console.WriteLine("MechImport [--sources DIR] [--game DIR] [--packs A,B] [--no-bundles] [--dry-run]");
+                    Console.WriteLine("MechImport [--sources DIR] [--game DIR] [--packs A,B] [--no-bundles] [--dry-run] [--pin BATTLEMECHS_REPO]");
                     return 0;
                 default: Console.Error.WriteLine("unknown argument " + a); return 2;
             }
